@@ -31,6 +31,7 @@
   .paper{font-family:"標楷體","DFKai-SB","BiauKai","Kaiti TC",serif;color:#000}
   .page{background:#fff;width:210mm;height:297mm;margin:0 auto 16px;padding:20mm;box-shadow:0 1px 4px rgba(0,0,0,.15);overflow:hidden}
   .hdr{display:flow-root}
+  .paper th.gap,.paper td.gap{border:none;background:none}
   .measure{position:absolute;left:-10000px;top:0;visibility:hidden}
   .paper .t{font-size:20pt;font-weight:bold;text-align:center;margin:0 0 12pt}
   .paper .m{font-size:14pt;margin:0 0 3pt}
@@ -69,6 +70,7 @@
     body{background:#fff}
     header,.form{display:none!important}
     main{display:block;padding:0}
+    #paper{zoom:1!important}
     .page{box-shadow:none;margin:0;break-after:page}
     .page:last-child{break-after:auto}
     .paper thead{display:table-header-group}
@@ -76,6 +78,7 @@
     .paper th{-webkit-print-color-adjust:exact;print-color-adjust:exact}
   }
 </style>
+<style id="pageStyle">@media print{@page{size:210mm 297mm;margin:0}}</style>
 </head>
 <body>
 <header>
@@ -168,6 +171,29 @@
     </div>
 
     <div class="panel">
+      <h2>紙張與版面</h2>
+      <div class="row">
+        <div><label>紙張大小</label>
+          <select id="pSize">
+            <option value="A4">A4（21×29.7 公分）</option>
+            <option value="B4">B4（25.7×36.4 公分）</option>
+            <option value="A3">A3（29.7×42 公分）</option>
+          </select></div>
+        <div><label>方向</label>
+          <select id="pOrient">
+            <option value="port">直向</option>
+            <option value="land">橫向</option>
+          </select></div>
+      </div>
+      <label>每列人數</label>
+      <select id="pPer">
+        <option value="1">一列 1 人</option>
+        <option value="2">一列 2 人（左半排完再排右半）</option>
+      </select>
+      <div class="hint" id="pInfo"></div>
+    </div>
+
+    <div class="panel">
       <h2>字體</h2>
       <label>簽到表字體</label>
       <select id="font">
@@ -193,7 +219,7 @@
       <button class="btn sm" id="dAdd" style="margin:8px 0 0 3.6em">＋ 新增欄位</button>
       <div class="colrow"><span>簽名欄</span><input type="text" id="hs" value="簽到"><input type="number" id="ws" value="5.7" min="0.5" max="17" step="0.1"><span></span></div>
       <div class="hint">資料欄依名單內容填入（最多 4 欄、最少 1 欄）；簽名欄固定在最右邊並留白。</div>
-      <div class="hint"><span id="wInfo"></span> A4 可用寬度約 17 公分，加總超過時會自動等比例縮小。</div>
+      <div class="hint"><span id="wInfo"></span> 加總超過可用寬度時會自動等比例縮小。</div>
       <button class="btn sm" id="wReset" style="margin-top:8px">恢復預設寬度</button>
     </div>
   </div>
@@ -206,7 +232,7 @@
 <script>
 (function(){
   var $ = function(id){ return document.getElementById(id); };
-  var FIELDS = ['t1','t2','suffix','place','date','tStart','tEnd','dateText','names','order','blank','h1','w1','dn1','dn2','dn3','dn4','dw1','dw2','dw3','dw4','ndata','hs','ws','font','fontCustom'];
+  var FIELDS = ['t1','t2','suffix','place','date','tStart','tEnd','dateText','names','order','blank','h1','w1','dn1','dn2','dn3','dn4','dw1','dw2','dw3','dw4','ndata','hs','ws','font','fontCustom','pSize','pOrient','pPer'];
   var KEY = 'signin-generator-v1';
   var dateTextTouched = false;
 
@@ -271,15 +297,23 @@
 
   // column widths in twips (sample: 1200/2800/2400/3238 = 9638)
   // 欄寬（公分 → twips，1 公分 = 567 twips）；加總超過 17 公分時等比例縮小
-  var MAX_CM = 17;
+  var PAPER = { A4:[210,297], B4:[257,364], A3:[297,420] }, GAP_MM = 6;
+  function layoutInfo(){
+    var p = PAPER[$('pSize').value] || PAPER.A4, land = $('pOrient').value === 'land';
+    var W = land ? p[1] : p[0], H = land ? p[0] : p[1];
+    var per = $('pPer').value === '2' ? 2 : 1, cw = W - 40;   // 左右各留 2 公分
+    return { size: $('pSize').value, W: W, H: H, land: land, per: per, contentW: cw, contentH: H - 40,
+             halfW: per === 2 ? (cw - GAP_MM) / 2 : cw };
+  }
   function widthsCm(){
+    var MAX_CM = Math.floor(layoutInfo().halfW) / 10;
     var ids = ['w1'];
     for(var i=1;i<=nData();i++) ids.push('dw'+i);
     ids.push('ws');
     var cm = ids.map(function(id){ var v = parseFloat($(id).value); return v > 0 ? v : 1; });
     var tot = cm.reduce(function(a,b){ return a+b; }, 0);
     var k = tot > MAX_CM ? MAX_CM / tot : 1;
-    return { cm: cm.map(function(v){ return v*k; }), raw: tot, scaled: k < 1 };
+    return { cm: cm.map(function(v){ return v*k; }), raw: tot, scaled: k < 1, max: MAX_CM };
   }
   function widths(){ return widthsCm().cm.map(function(v){ return Math.round(v*567); }); }
 
@@ -298,46 +332,81 @@
   function fontCss(name){ return FONT_CSS[name] || ('"' + name.replace(/"/g,'') + '",serif'); }
 
   /* ---------- pagination ---------- */
-  function paginate(hdr, colg, thead, trs){
+  // 量出每一列的高度，決定每頁放幾列；一列兩人時，每頁左半先排完再排右半
+  var LAYOUT = null;
+  function paginate(L, hdr, tHalf, theadHalf, rowsHalf){
     var m = document.createElement('div');
     m.className = 'paper measure';
     m.style.fontFamily = $('paper').style.fontFamily;
-    m.innerHTML = '<div class="page" style="height:auto">' + hdr + colg + thead + '<tbody>' + trs.join('') + '</tbody></table></div>'
-      + '<div class="avail" style="height:257mm"></div>';
+    m.innerHTML = '<div class="page" style="width:' + L.W + 'mm;height:auto">' + hdr + tHalf + theadHalf + '<tbody>' + rowsHalf.join('') + '</tbody></table></div>'
+      + '<div class="avail" style="height:' + L.contentH + 'mm"></div>';
     document.body.appendChild(m);
-    var avail = m.querySelector('.avail').offsetHeight - 10;   // A4 扣上下邊界 2cm，再留一點緩衝
+    var avail = m.querySelector('.avail').offsetHeight - 24;   // 留約 6 公釐緩衝，Word 也不會擠到下一頁
     var head = m.querySelector('.hdr').offsetHeight + m.querySelector('thead').offsetHeight;
-    var hs = Array.prototype.map.call(m.querySelectorAll('tbody tr'), function(tr){ return tr.offsetHeight; });
+    var h = Array.prototype.map.call(m.querySelectorAll('tbody tr'), function(tr){ return tr.offsetHeight; });
     document.body.removeChild(m);
-    var pages = [[]], used = head;
-    trs.forEach(function(t, i){
-      if(pages[pages.length-1].length && used + hs[i] > avail){ pages.push([]); used = head; }
-      pages[pages.length-1].push(t); used += hs[i];
-    });
+    var n = h.length, pages = [], s = 0;
+    var minH = Math.max(1, Math.min.apply(null, h.length ? h : [40]));
+    while(s < n){
+      var rem = n - s, pairs = [], r, k, used;
+      if(L.per === 1){
+        used = head;
+        while(s < n && (!pairs.length || used + h[s] <= avail)){ pairs.push([s, null]); used += h[s]; s++; }
+      } else {
+        r = Math.max(1, Math.min(Math.ceil(rem / 2), Math.floor((avail - head) / minH)));
+        while(r > 1){
+          used = head;
+          for(k=0;k<r;k++) used += Math.max(h[s+k] || 0, (s+r+k < n ? h[s+r+k] : 0));
+          if(used <= avail) break;
+          r--;
+        }
+        var take = Math.min(2 * r, rem);
+        for(k=0;k<r;k++) pairs.push([s+k, (r+k < take) ? s+r+k : null]);
+        s += take;
+      }
+      pages.push(pairs);
+    }
+    if(!pages.length) pages.push([]);
     return pages;
   }
 
   /* ---------- preview ---------- */
   function render(){
+    var L = layoutInfo();
     var d = getData(), w = widths(), tot = w.reduce(function(a,b){return a+b;},0);
+    var n = d.heads.length, two = L.per === 2;
     var hdr = '<div class="hdr">';
     if(d.t1) hdr += '<p class="t">'+esc(d.t1)+'</p>';
     if(d.t2) hdr += '<p class="t">'+esc(d.t2)+'</p>';
     hdr += '<p class="m">'+esc(d.place)+'</p><p class="m last">'+esc(d.date)+'</p></div>';
-    var tOpen = '<table style="width:' + (tot/56.7).toFixed(1) + 'mm">';
-    var colg = '<colgroup>' + w.map(function(x){ return '<col style="width:'+(x/tot*100).toFixed(2)+'%">'; }).join('') + '</colgroup>';
-    var thead = '<thead><tr>' + d.heads.map(function(x){ return '<th>'+esc(x)+'</th>'; }).join('') + '</tr></thead>';
-    var trs = d.rows.map(function(r){
-      var t = '<tr>';
-      for(var i=0;i<d.heads.length;i++) t += '<td>'+esc(r[i]||'')+'</td>';
-      return t + '</tr>';
-    });
+    var halfMm = tot / 56.7;
+    var colsHalf = w.map(function(x){ return '<col style="width:'+(x/56.7).toFixed(2)+'mm">'; }).join('');
+    var thHalf = d.heads.map(function(x){ return '<th>'+esc(x)+'</th>'; }).join('');
+    function cellsOf(r){
+      var t = '';
+      for(var i=0;i<n;i++) t += '<td>'+esc(r ? (r[i]||'') : '')+'</td>';
+      return t;
+    }
+    var tHalf = '<table style="width:' + halfMm.toFixed(1) + 'mm"><colgroup>' + colsHalf + '</colgroup>';
+    var theadHalf = '<thead><tr>' + thHalf + '</tr></thead>';
+    var tFull = '<table style="width:' + (two ? halfMm * 2 + GAP_MM : halfMm).toFixed(1) + 'mm"><colgroup>' + colsHalf
+      + (two ? '<col style="width:' + GAP_MM + 'mm">' + colsHalf : '') + '</colgroup>';
+    var theadFull = '<thead><tr>' + thHalf + (two ? '<th class="gap"></th>' + thHalf : '') + '</tr></thead>';
     $('paper').style.fontFamily = fontCss(fontName());
     // 每一頁都重複活動資訊與表頭
-    var pages = paginate(hdr, tOpen + colg, thead, trs);
-    $('paper').innerHTML = pages.map(function(rows){
-      return '<div class="page">' + hdr + tOpen + colg + thead + '<tbody>' + rows.join('') + '</tbody></table></div>';
+    var pages = paginate(L, hdr, tHalf, theadHalf, d.rows.map(function(r){ return '<tr>' + cellsOf(r) + '</tr>'; }));
+    LAYOUT = { info: L, pages: pages };
+    $('pageStyle').textContent = '@media print{@page{size:' + L.W + 'mm ' + L.H + 'mm;margin:0}}';
+    $('paper').innerHTML = pages.map(function(pairs){
+      return '<div class="page" style="width:' + L.W + 'mm;height:' + L.H + 'mm">' + hdr + tFull + theadFull + '<tbody>'
+        + pairs.map(function(pr){
+            return '<tr>' + cellsOf(d.rows[pr[0]]) + (two ? '<td class="gap"></td>' + cellsOf(pr[1] === null ? null : d.rows[pr[1]]) : '') + '</tr>';
+          }).join('')
+        + '</tbody></table></div>';
     }).join('');
+    // 預覽縮放到欄寬內
+    var wrapW = $('paper').parentNode.clientWidth;
+    $('paper').style.zoom = wrapW ? Math.min(1, (wrapW - 4) / (L.W * 96 / 25.4)) : 1;
     d.pages = pages.length;
     $('fontCustom').style.display = $('font').value === 'custom' ? 'block' : 'none';
     $('count').textContent = '共 ' + d.people + ' 人，表格 ' + d.rows.length + ' 列，' + d.pages + ' 頁';
@@ -347,7 +416,9 @@
     Array.prototype.forEach.call(document.querySelectorAll('.xbtn'), function(b){ b.disabled = nd <= 1; });
     $('dAdd').style.display = nd >= 4 ? 'none' : '';
     var wc = widthsCm();
-    $('wInfo').textContent = '目前總寬 ' + wc.raw.toFixed(1) + ' 公分' + (wc.scaled ? '（已縮小為 17 公分）' : '') + '。';
+    $('wInfo').textContent = '目前總寬 ' + wc.raw.toFixed(1) + ' 公分' + (wc.scaled ? '（已縮小為 ' + wc.max + ' 公分）' : '') + '。';
+    $('pInfo').textContent = '紙張 ' + (L.W/10) + '×' + (L.H/10) + ' 公分；' + (two ? '每位簽到者可用寬度約 ' : '表格可用寬度約 ') + wc.max + ' 公分。'
+      + (two ? '一列兩人時，表頭欄寬是「一個人」的寬度。' : '');
     save();
   }
 
@@ -366,20 +437,47 @@
          + '<w:p><w:pPr><w:jc w:val="center"/></w:pPr>'+(text?run(text,28,header):'')+'</w:p></w:tc>';
   }
   function documentXml(d){
-    var w = widths(), tot = w.reduce(function(a,b){return a+b;},0);
+    var L = LAYOUT.info, two = L.per === 2, n = d.heads.length;
+    var w = widths(), gapTw = Math.round(GAP_MM * 56.7);
+    var grid = two ? w.concat([gapTw], w) : w;
+    var tot = grid.reduce(function(a,b){return a+b;},0);
+    function gapCell(){
+      return '<w:tc><w:tcPr><w:tcW w:w="'+gapTw+'" w:type="dxa"/><w:tcBorders><w:top w:val="nil"/><w:left w:val="nil"/><w:bottom w:val="nil"/><w:right w:val="nil"/></w:tcBorders></w:tcPr><w:p/></w:tc>';
+    }
+    function cellsOf(r, header){
+      var t = '';
+      for(var i=0;i<n;i++) t += cell(r ? (r[i]||'') : '', w[i], header);
+      return t;
+    }
+    function tblOpen(){
+      return '<w:tbl><w:tblPr><w:tblW w:w="'+tot+'" w:type="dxa"/><w:jc w:val="center"/><w:tblLayout w:type="fixed"/>'
+        + '<w:tblCellMar><w:left w:w="10" w:type="dxa"/><w:right w:w="10" w:type="dxa"/></w:tblCellMar></w:tblPr>'
+        + '<w:tblGrid>' + grid.map(function(v){ return '<w:gridCol w:w="'+v+'"/>'; }).join('') + '</w:tblGrid>'
+        + '<w:tr><w:trPr><w:cantSplit/><w:trHeight w:val="600"/><w:tblHeader/><w:jc w:val="center"/></w:trPr>'
+        + cellsOf(d.heads, true) + (two ? gapCell() + cellsOf(d.heads, true) : '') + '</w:tr>';
+    }
+    var ROW = '<w:tr><w:trPr><w:cantSplit/><w:trHeight w:val="600"/><w:jc w:val="center"/></w:trPr>';
     var x = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
       + '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:body>';
-    x += '<w:tbl><w:tblPr><w:tblW w:w="'+tot+'" w:type="dxa"/><w:jc w:val="center"/><w:tblLayout w:type="fixed"/>'
-       + '<w:tblCellMar><w:left w:w="10" w:type="dxa"/><w:right w:w="10" w:type="dxa"/></w:tblCellMar></w:tblPr>'
-       + '<w:tblGrid>' + w.map(function(v){ return '<w:gridCol w:w="'+v+'"/>'; }).join('') + '</w:tblGrid>';
-    x += '<w:tr><w:trPr><w:cantSplit/><w:trHeight w:val="600"/><w:tblHeader/><w:jc w:val="center"/></w:trPr>'
-       + d.heads.map(function(h,i){ return cell(h, w[i], true); }).join('') + '</w:tr>';
-    d.rows.forEach(function(r){
-      x += '<w:tr><w:trPr><w:cantSplit/><w:trHeight w:val="600"/><w:jc w:val="center"/></w:trPr>';
-      for(var i=0;i<d.heads.length;i++) x += cell(r[i]||'', w[i], false);
-      x += '</w:tr>';
-    });
-    x += '</w:tbl><w:p/><w:sectPr><w:headerReference w:type="default" r:id="rIdH1"/><w:pgSz w:w="11906" w:h="16838"/>'
+    if(!two){
+      // 一列一人：一張表格，由 Word 自動分頁（表頭列每頁重複）
+      x += tblOpen();
+      d.rows.forEach(function(r){ x += ROW + cellsOf(r, false) + '</w:tr>'; });
+      x += '</w:tbl>';
+    } else {
+      // 一列兩人：照預覽的分頁，每頁一張表格
+      LAYOUT.pages.forEach(function(pairs, pi){
+        if(pi > 0) x += '<w:p><w:pPr><w:pageBreakBefore/><w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="exact"/><w:rPr><w:sz w:val="2"/></w:rPr></w:pPr></w:p>';
+        x += tblOpen();
+        pairs.forEach(function(pr){
+          x += ROW + cellsOf(d.rows[pr[0]], false) + gapCell() + cellsOf(pr[1] === null ? null : d.rows[pr[1]], false) + '</w:tr>';
+        });
+        x += '</w:tbl>';
+      });
+    }
+    var pw = Math.round(L.W * 56.7), ph = Math.round(L.H * 56.7);
+    x += '<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="exact"/><w:rPr><w:sz w:val="2"/></w:rPr></w:pPr></w:p>'
+       + '<w:sectPr><w:headerReference w:type="default" r:id="rIdH1"/><w:pgSz w:w="'+pw+'" w:h="'+ph+'"' + (L.land ? ' w:orient="landscape"' : '') + '/>'
        + '<w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" w:header="1134" w:footer="567" w:gutter="0"/>'
        + '<w:cols w:space="720"/><w:docGrid w:linePitch="360"/></w:sectPr></w:body></w:document>';
     return x;
@@ -482,6 +580,7 @@
   });
   $('btnDocx').addEventListener('click', downloadDocx);
   $('btnPdf').addEventListener('click', downloadPdf);
+  window.addEventListener('resize', function(){ clearTimeout(window.__rz); window.__rz = setTimeout(render, 150); });
   $('wReset').addEventListener('click', function(){
     $('w1').value = '2.1'; $('ws').value = '5.7';
     ['4.9','4.2','4','4'].forEach(function(v, i){ $('dw'+(i+1)).value = v; });
