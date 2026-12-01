@@ -39,6 +39,7 @@
   .paper table{width:100%;margin:0 auto;border-collapse:collapse;font-size:14pt;table-layout:fixed}
   .paper th,.paper td{border:1px solid #000;height:var(--rowh,1.06cm);text-align:center;vertical-align:middle;padding:0 2px}
   .paper th{background:#d9d9d9;font-weight:bold}
+  .paper td{height:var(--rowb,var(--rowh,1.06cm))}
   /* roster picker */
   .rp-top{display:flex;gap:8px;align-items:center}
   .rp-top input{flex:1}
@@ -193,6 +194,8 @@
       <label>每列高度（公分）</label>
       <input type="number" id="rowH" value="1.06" min="0.6" max="4" step="0.1">
       <div class="hint">簽名空間不夠可以調高；調低可以一頁排更多人。表頭列也是這個高度。</div>
+      <label class="check"><input type="checkbox" id="rowFill"> 自動拉高列高，填滿頁面（下方不留白）</label>
+      <div class="hint" id="fillInfo"></div>
       <div class="hint" id="pInfo"></div>
     </div>
 
@@ -235,7 +238,7 @@
 <script>
 (function(){
   var $ = function(id){ return document.getElementById(id); };
-  var FIELDS = ['t1','t2','suffix','place','date','tStart','tEnd','dateText','names','order','blank','h1','w1','dn1','dn2','dn3','dn4','dw1','dw2','dw3','dw4','ndata','hs','ws','font','fontCustom','pSize','pOrient','pPer','rowH'];
+  var FIELDS = ['t1','t2','suffix','place','date','tStart','tEnd','dateText','names','order','blank','h1','w1','dn1','dn2','dn3','dn4','dw1','dw2','dw3','dw4','ndata','hs','ws','font','fontCustom','pSize','pOrient','pPer','rowH','rowFill'];
   var KEY = 'signin-generator-v1';
   var dateTextTouched = false;
 
@@ -341,11 +344,12 @@
   /* ---------- pagination ---------- */
   // 量出每一列的高度，決定每頁放幾列；一列兩人時，每頁左半先排完再排右半
   var LAYOUT = null;
-  function paginate(L, hdr, tHalf, theadHalf, rowsHalf){
+  function paginate(L, hdr, tHalf, theadHalf, rowsHalf, bodyCm){
     var m = document.createElement('div');
     m.className = 'paper measure';
     m.style.fontFamily = $('paper').style.fontFamily;
     m.style.setProperty('--rowh', rowHcm() + 'cm');
+    m.style.setProperty('--rowb', bodyCm + 'cm');
     m.innerHTML = '<div class="page" style="width:' + L.W + 'mm;height:auto">' + hdr + tHalf + theadHalf + '<tbody>' + rowsHalf.join('') + '</tbody></table></div>'
       + '<div class="avail" style="height:' + L.contentH + 'mm"></div>';
     document.body.appendChild(m);
@@ -375,6 +379,7 @@
       pages.push(pairs);
     }
     if(!pages.length) pages.push([]);
+    pages.avail = avail; pages.head = head;
     return pages;
   }
 
@@ -403,8 +408,24 @@
     $('paper').style.fontFamily = fontCss(fontName());
     $('paper').style.setProperty('--rowh', rowHcm() + 'cm');
     // 每一頁都重複活動資訊與表頭
-    var pages = paginate(L, hdr, tHalf, theadHalf, d.rows.map(function(r){ return '<tr>' + cellsOf(r) + '</tr>'; }));
-    LAYOUT = { info: L, pages: pages };
+    var rowsHalf = d.rows.map(function(r){ return '<tr>' + cellsOf(r) + '</tr>'; });
+    var bodyCm = rowHcm();
+    var pages = paginate(L, hdr, tHalf, theadHalf, rowsHalf, bodyCm);
+    // 自動拉高：依目前頁數平均分配，讓簽到列撐滿每一頁（上限 4 公分）
+    $('fillInfo').textContent = '';
+    if($('rowFill').checked && d.rows.length){
+      var P = pages.length, perPage = Math.ceil(d.rows.length / P);
+      var target = two ? Math.ceil(perPage / 2) : perPage;
+      var fillCm = Math.min(4, Math.floor((pages.avail - pages.head) / target * 2.54 / 96 * 100) / 100);
+      while(fillCm > bodyCm){
+        var test = paginate(L, hdr, tHalf, theadHalf, rowsHalf, fillCm);
+        if(test.length <= P){ pages = test; bodyCm = fillCm; break; }
+        fillCm = Math.round((fillCm - 0.02) * 100) / 100;
+      }
+      $('fillInfo').textContent = '目前簽到列高度約 ' + bodyCm.toFixed(2) + ' 公分。';
+    }
+    $('paper').style.setProperty('--rowb', bodyCm + 'cm');
+    LAYOUT = { info: L, pages: pages, bodyCm: bodyCm };
     $('pageStyle').textContent = '@media print{@page{size:' + L.W + 'mm ' + L.H + 'mm;margin:0}}';
     $('paper').innerHTML = pages.map(function(pairs){
       return '<div class="page" style="width:' + L.W + 'mm;height:' + L.H + 'mm">' + hdr + tFull + theadFull + '<tbody>'
@@ -446,7 +467,7 @@
          + '<w:p><w:pPr><w:jc w:val="center"/></w:pPr>'+(text?run(text,28,header):'')+'</w:p></w:tc>';
   }
   function documentXml(d){
-    var L = LAYOUT.info, two = L.per === 2, n = d.heads.length, RH = Math.round(rowHcm() * 567);
+    var L = LAYOUT.info, two = L.per === 2, n = d.heads.length, RH = Math.round(rowHcm() * 567), RB = Math.round(LAYOUT.bodyCm * 567);
     var w = widths(), gapTw = Math.round(GAP_MM * 56.7);
     var grid = two ? w.concat([gapTw], w) : w;
     var tot = grid.reduce(function(a,b){return a+b;},0);
@@ -465,7 +486,7 @@
         + '<w:tr><w:trPr><w:cantSplit/><w:trHeight w:val="'+RH+'"/><w:tblHeader/><w:jc w:val="center"/></w:trPr>'
         + cellsOf(d.heads, true) + (two ? gapCell() + cellsOf(d.heads, true) : '') + '</w:tr>';
     }
-    var ROW = '<w:tr><w:trPr><w:cantSplit/><w:trHeight w:val="'+RH+'"/><w:jc w:val="center"/></w:trPr>';
+    var ROW = '<w:tr><w:trPr><w:cantSplit/><w:trHeight w:val="'+RB+'"/><w:jc w:val="center"/></w:trPr>';
     var x = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
       + '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:body>';
     if(!two){
