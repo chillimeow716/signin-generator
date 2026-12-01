@@ -36,7 +36,7 @@
   .paper .t{font-size:20pt;font-weight:bold;text-align:center;margin:0 0 12pt}
   .paper .m{font-size:14pt;margin:0 0 3pt}
   .paper .m.last{margin-bottom:10pt}
-  .paper table{width:100%;margin:0 auto;border-collapse:collapse;font-size:14pt;table-layout:fixed}
+  .paper table{width:100%;margin:0 auto;border-collapse:collapse;font-size:var(--fs,14pt);table-layout:fixed}
   .paper th,.paper td{border:1px solid #000;height:var(--rowh,1.06cm);text-align:center;vertical-align:middle;padding:0 2px}
   .paper th{background:#d9d9d9;font-weight:bold}
   .paper td{height:var(--rowb,var(--rowh,1.06cm))}
@@ -58,7 +58,7 @@
   .rp-foot{display:flex;align-items:center;gap:8px;margin-top:10px;flex-wrap:wrap}
   .rp-foot .cnt{flex:1 0 100%;font-size:13px;color:var(--muted)}
   .btn.sm{padding:5px 10px;font-size:13px}
-  .colhead,.colrow{display:grid;grid-template-columns:3.6em 1fr 76px 28px;gap:6px;align-items:center}
+  .colhead,.colrow{display:grid;grid-template-columns:3.6em 1fr 64px 52px 28px;gap:6px;align-items:center}
   .xbtn{border:1px solid var(--line);background:#fff;border-radius:6px;height:30px;cursor:pointer;color:#b42318;font-size:13px;padding:0}
   .xbtn:disabled{color:#c9c9c9;cursor:not-allowed}
   .colhead{font-size:12px;color:var(--muted);margin-bottom:2px}
@@ -79,6 +79,7 @@
     .paper th{-webkit-print-color-adjust:exact;print-color-adjust:exact}
   }
 </style>
+<style id="colStyle"></style>
 <style id="pageStyle">@media print{@page{size:210mm 297mm;margin:0}}</style>
 </head>
 <body>
@@ -211,22 +212,25 @@
       </select>
       <input type="text" id="fontCustom" placeholder="輸入電腦上已安裝的字體名稱，例如：華康中黑體" style="margin-top:6px;display:none">
       <div class="hint">Word 檔會套用這個字體；開啟檔案的電腦需要有安裝該字體才會正確顯示。</div>
+      <label>表頭文字大小（pt）</label>
+      <input type="number" id="fsH" value="14" min="8" max="36" step="1">
+      <div class="hint">各欄內容的字級，在下方「表頭欄位與寬度」每一欄分別設定。字變大時列高會自動撐開。</div>
     </div>
 
     <div class="panel">
       <h2>表頭欄位與寬度</h2>
-      <div class="colhead"><span></span><span>欄位名稱</span><span>寬度（公分）</span><span></span></div>
-      <div class="colrow"><span>編號欄</span><input type="text" id="h1" value="編號"><input type="number" id="w1" value="2.1" min="0.5" max="17" step="0.1"><span></span></div>
-      <div class="colrow" id="drow1"><span>資料欄 1</span><input type="text" id="dn1" value="職稱" placeholder="欄位名稱"><input type="number" id="dw1" value="4.9" min="0.5" max="17" step="0.1"><button class="xbtn" data-del="1" title="刪除這一欄" aria-label="刪除資料欄 1">✕</button></div>
-      <div class="colrow" id="drow2"><span>資料欄 2</span><input type="text" id="dn2" value="教師" placeholder="欄位名稱"><input type="number" id="dw2" value="4.2" min="0.5" max="17" step="0.1"><button class="xbtn" data-del="2" title="刪除這一欄" aria-label="刪除資料欄 2">✕</button></div>
-      <div class="colrow" id="drow3"><span>資料欄 3</span><input type="text" id="dn3" value="" placeholder="欄位名稱"><input type="number" id="dw3" value="4" min="0.5" max="17" step="0.1"><button class="xbtn" data-del="3" title="刪除這一欄" aria-label="刪除資料欄 3">✕</button></div>
-      <div class="colrow" id="drow4"><span>資料欄 4</span><input type="text" id="dn4" value="" placeholder="欄位名稱"><input type="number" id="dw4" value="4" min="0.5" max="17" step="0.1"><button class="xbtn" data-del="4" title="刪除這一欄" aria-label="刪除資料欄 4">✕</button></div>
+      <div class="colhead"><span></span><span>欄位名稱</span><span>寬度(公分)</span><span>字級(pt)</span><span></span></div>
+      <div class="colrow"><span>編號欄</span><input type="text" id="h1" value="編號"><input type="number" id="w1" value="2.1" min="0.5" max="17" step="0.1"><input type="number" id="f1" value="14" min="8" max="48" step="1"><span></span></div>
+      <div class="colrow" id="drow1"><span>資料欄 1</span><input type="text" id="dn1" value="職稱" placeholder="欄位名稱"><input type="number" id="dw1" value="4.9" min="0.5" max="17" step="0.1"><input type="number" id="df1" value="14" min="8" max="48" step="1"><button class="xbtn" data-del="1" title="刪除這一欄" aria-label="刪除資料欄 1">✕</button></div>
+      <div class="colrow" id="drow2"><span>資料欄 2</span><input type="text" id="dn2" value="教師" placeholder="欄位名稱"><input type="number" id="dw2" value="4.2" min="0.5" max="17" step="0.1"><input type="number" id="df2" value="14" min="8" max="48" step="1"><button class="xbtn" data-del="2" title="刪除這一欄" aria-label="刪除資料欄 2">✕</button></div>
+      <div class="colrow" id="drow3"><span>資料欄 3</span><input type="text" id="dn3" value="" placeholder="欄位名稱"><input type="number" id="dw3" value="4" min="0.5" max="17" step="0.1"><input type="number" id="df3" value="14" min="8" max="48" step="1"><button class="xbtn" data-del="3" title="刪除這一欄" aria-label="刪除資料欄 3">✕</button></div>
+      <div class="colrow" id="drow4"><span>資料欄 4</span><input type="text" id="dn4" value="" placeholder="欄位名稱"><input type="number" id="dw4" value="4" min="0.5" max="17" step="0.1"><input type="number" id="df4" value="14" min="8" max="48" step="1"><button class="xbtn" data-del="4" title="刪除這一欄" aria-label="刪除資料欄 4">✕</button></div>
       <input type="hidden" id="ndata" value="2">
       <button class="btn sm" id="dAdd" style="margin:8px 0 0 3.6em">＋ 新增欄位</button>
-      <div class="colrow"><span>簽名欄</span><input type="text" id="hs" value="簽到"><input type="number" id="ws" value="5.7" min="0.5" max="17" step="0.1"><span></span></div>
+      <div class="colrow"><span>簽名欄</span><input type="text" id="hs" value="簽到"><input type="number" id="ws" value="5.7" min="0.5" max="17" step="0.1"><span></span><span></span></div>
       <div class="hint">資料欄依名單內容填入（最多 4 欄、最少 1 欄）；簽名欄固定在最右邊並留白。</div>
       <div class="hint"><span id="wInfo"></span> 加總超過可用寬度時會自動等比例縮小。</div>
-      <button class="btn sm" id="wReset" style="margin-top:8px">恢復預設寬度</button>
+      <button class="btn sm" id="wReset" style="margin-top:8px">恢復預設寬度與字級</button>
     </div>
   </div>
 
@@ -238,7 +242,7 @@
 <script>
 (function(){
   var $ = function(id){ return document.getElementById(id); };
-  var FIELDS = ['t1','t2','suffix','place','date','tStart','tEnd','dateText','names','order','blank','h1','w1','dn1','dn2','dn3','dn4','dw1','dw2','dw3','dw4','ndata','hs','ws','font','fontCustom','pSize','pOrient','pPer','rowH','rowFill'];
+  var FIELDS = ['t1','t2','suffix','place','date','tStart','tEnd','dateText','names','order','blank','h1','w1','dn1','dn2','dn3','dn4','dw1','dw2','dw3','dw4','ndata','hs','ws','font','fontCustom','pSize','pOrient','pPer','rowH','rowFill','fsH','f1','df1','df2','df3','df4'];
   var KEY = 'signin-generator-v1';
   var dateTextTouched = false;
 
@@ -304,6 +308,13 @@
   // column widths in twips (sample: 1200/2800/2400/3238 = 9638)
   // 欄寬（公分 → twips，1 公分 = 567 twips）；加總超過 17 公分時等比例縮小
   var PAPER = { A4:[210,297], B4:[257,364], A3:[297,420] }, GAP_MM = 6;
+  function ptOf(id){ var v = parseFloat($(id).value); return v >= 6 && v <= 72 ? v : 14; }
+  function colSizes(){   // 每一欄內容的字級（簽名欄留白，沿用表頭大小）
+    var a = [ptOf('f1')];
+    for(var i=1;i<=nData();i++) a.push(ptOf('df'+i));
+    a.push(ptOf('fsH'));
+    return a;
+  }
   function rowHcm(){
     var v = parseFloat($('rowH').value);
     return v >= 0.5 && v <= 5 ? v : 1.06;
@@ -350,6 +361,7 @@
     m.style.fontFamily = $('paper').style.fontFamily;
     m.style.setProperty('--rowh', rowHcm() + 'cm');
     m.style.setProperty('--rowb', bodyCm + 'cm');
+    m.style.setProperty('--fs', ptOf('fsH') + 'pt');
     m.innerHTML = '<div class="page" style="width:' + L.W + 'mm;height:auto">' + hdr + tHalf + theadHalf + '<tbody>' + rowsHalf.join('') + '</tbody></table></div>'
       + '<div class="avail" style="height:' + L.contentH + 'mm"></div>';
     document.body.appendChild(m);
@@ -397,7 +409,7 @@
     var thHalf = d.heads.map(function(x){ return '<th>'+esc(x)+'</th>'; }).join('');
     function cellsOf(r){
       var t = '';
-      for(var i=0;i<n;i++) t += '<td>'+esc(r ? (r[i]||'') : '')+'</td>';
+      for(var i=0;i<n;i++) t += '<td class="c'+i+'">'+esc(r ? (r[i]||'') : '')+'</td>';
       return t;
     }
     var tHalf = '<table style="width:' + halfMm.toFixed(1) + 'mm"><colgroup>' + colsHalf + '</colgroup>';
@@ -407,6 +419,8 @@
     var theadFull = '<thead><tr>' + thHalf + (two ? '<th class="gap"></th>' + thHalf : '') + '</tr></thead>';
     $('paper').style.fontFamily = fontCss(fontName());
     $('paper').style.setProperty('--rowh', rowHcm() + 'cm');
+    $('paper').style.setProperty('--fs', ptOf('fsH') + 'pt');
+    $('colStyle').textContent = colSizes().map(function(pt, i){ return '.paper td.c'+i+'{font-size:'+pt+'pt}'; }).join('');
     // 每一頁都重複活動資訊與表頭
     var rowsHalf = d.rows.map(function(r){ return '<tr>' + cellsOf(r) + '</tr>'; });
     var bodyCm = rowHcm();
@@ -461,12 +475,13 @@
   function para(text, sz, bold, after, center){
     return '<w:p><w:pPr><w:spacing w:after="'+after+'"/>'+(center?'<w:jc w:val="center"/>':'')+'</w:pPr>'+(text?run(text,sz,bold):'')+'</w:p>';
   }
-  function cell(text, w, header){
+  function cell(text, w, header, pt){
     var b = '<w:tcBorders>' + ['top','left','bottom','right'].map(function(s){ return '<w:'+s+' w:val="single" w:sz="8" w:space="0" w:color="000000"/>'; }).join('') + '</w:tcBorders>';
     return '<w:tc><w:tcPr><w:tcW w:w="'+w+'" w:type="dxa"/>'+b+(header?'<w:shd w:val="clear" w:color="auto" w:fill="D9D9D9"/>':'')+'<w:vAlign w:val="center"/></w:tcPr>'
-         + '<w:p><w:pPr><w:jc w:val="center"/></w:pPr>'+(text?run(text,28,header):'')+'</w:p></w:tc>';
+         + '<w:p><w:pPr><w:jc w:val="center"/></w:pPr>'+(text?run(text,Math.round((pt||14)*2),header):'')+'</w:p></w:tc>';
   }
   function documentXml(d){
+    var cs = colSizes();
     var L = LAYOUT.info, two = L.per === 2, n = d.heads.length, RH = Math.round(rowHcm() * 567), RB = Math.round(LAYOUT.bodyCm * 567);
     var w = widths(), gapTw = Math.round(GAP_MM * 56.7);
     var grid = two ? w.concat([gapTw], w) : w;
@@ -476,7 +491,7 @@
     }
     function cellsOf(r, header){
       var t = '';
-      for(var i=0;i<n;i++) t += cell(r ? (r[i]||'') : '', w[i], header);
+      for(var i=0;i<n;i++) t += cell(r ? (r[i]||'') : '', w[i], header, header ? ptOf('fsH') : cs[i]);
       return t;
     }
     function tblOpen(){
@@ -613,7 +628,8 @@
   window.addEventListener('resize', function(){ clearTimeout(window.__rz); window.__rz = setTimeout(render, 150); });
   $('wReset').addEventListener('click', function(){
     $('w1').value = '2.1'; $('ws').value = '5.7';
-    ['4.9','4.2','4','4'].forEach(function(v, i){ $('dw'+(i+1)).value = v; });
+    ['4.9','4.2','4','4'].forEach(function(v, i){ $('dw'+(i+1)).value = v; $('df'+(i+1)).value = '14'; });
+    $('f1').value = '14'; $('fsH').value = '14';
     render();
   });
   // 刪除資料欄：後面的欄位往前遞補
@@ -622,8 +638,8 @@
     if(!i) return;
     var n = nData(); i = +i;
     if(n <= 1) return;
-    for(var j=i;j<n;j++){ $('dn'+j).value = $('dn'+(j+1)).value; $('dw'+j).value = $('dw'+(j+1)).value; }
-    $('dn'+n).value = ''; $('dw'+n).value = '4';
+    for(var j=i;j<n;j++){ $('dn'+j).value = $('dn'+(j+1)).value; $('dw'+j).value = $('dw'+(j+1)).value; $('df'+j).value = $('df'+(j+1)).value; }
+    $('dn'+n).value = ''; $('dw'+n).value = '4'; $('df'+n).value = '14';
     $('ndata').value = n - 1; render();
   });
   $('dAdd').addEventListener('click', function(){
