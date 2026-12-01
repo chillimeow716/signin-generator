@@ -136,7 +136,7 @@
 
     <div class="panel">
       <h2>名單</h2>
-      <label>每行一人：職稱　姓名（可直接從 Excel 複製兩欄貼上）</label>
+      <label id="namesLabel">每行一人</label>
       <textarea id="names">校長	王大明
 教務主任	李小華
 國文教師	陳美玲
@@ -146,8 +146,8 @@
         <div>
           <label>每行順序</label>
           <select id="order">
-            <option value="tn">職稱 姓名</option>
-            <option value="nt">姓名 職稱</option>
+            <option value="tn">照表頭順序</option>
+            <option value="nt">前兩欄對調</option>
           </select>
         </div>
         <div>
@@ -155,7 +155,7 @@
           <input type="number" id="blank" min="0" max="200" value="2">
         </div>
       </div>
-      <div class="hint">分隔可用 Tab、空白、逗號或頓號；只有一個詞的行會當成姓名。</div>
+      <div class="hint">欄位之間用 Tab、逗號、頓號或空白分隔；從 Excel 複製多欄可以直接貼上。只有一個詞的行會填在第 3 欄。</div>
     </div>
 
     <div class="panel">
@@ -216,23 +216,39 @@
     return txt;
   }
 
-  function parseNames(){
-    var swap = $('order').value === 'nt';
-    return $('names').value.split(/\r?\n/).map(function(l){ return l.trim(); }).filter(Boolean).map(function(l){
-      var parts = l.split(/[\t,，、]+|\s+/).filter(Boolean);
-      if(parts.length === 1) return {title:'', name:parts[0]};
-      if(swap) return {name:parts[0], title:parts.slice(1).join(' ')};
-      return {title:parts.slice(0,-1).join(' '), name:parts[parts.length-1]};
+  // 表頭中間的欄位（第 1 欄編號、最後一欄簽到以外）都由名單填入
+  function headList(){
+    var heads = [$('h1').value, $('h2').value, $('h3').value, $('h4').value];
+    if($('extra').checked) heads.push($('h5').value);
+    return heads;
+  }
+  function dataCount(){ return headList().length - 2; }
+
+  function splitLine(l){
+    if(l.indexOf('\t') > -1) return l.split('\t').map(function(v){ return v.trim(); });
+    if(/[,，、]/.test(l)) return l.split(/[,，、]/).map(function(v){ return v.trim(); });
+    return l.split(/\s+/);
+  }
+
+  function parseRows(){
+    var n = dataCount(), swap = $('order').value === 'nt';
+    return $('names').value.split(/\r?\n/).filter(function(l){ return l.trim(); }).map(function(l){
+      var f = splitLine(l.trim());
+      while(f.length > n && f[f.length-1] === '') f.pop();
+      if(f.length === 1 && n >= 2) f = ['', f[0]];
+      if(f.length > n) f = [f.slice(0, f.length-n+1).join(' ')].concat(f.slice(f.length-n+1));
+      if(swap && f.length >= 2){ var t = f[0]; f[0] = f[1]; f[1] = t; }
+      while(f.length < n) f.push('');
+      return f;
     });
   }
 
   function getData(){
-    var people = parseNames();
+    var people = parseRows();
     var blank = Math.max(0, Math.min(200, parseInt($('blank').value,10) || 0));
-    var heads = [$('h1').value, $('h2').value, $('h3').value, $('h4').value];
-    if($('extra').checked) heads.push($('h5').value);
-    var rows = people.map(function(p,i){ return [String(i+1), p.title, p.name]; });
-    for(var i=0;i<blank;i++) rows.push([String(people.length+i+1), '', '']);
+    var heads = headList();
+    var rows = people.map(function(f,i){ return [String(i+1)].concat(f); });
+    for(var i=0;i<blank;i++) rows.push([String(people.length+i+1)]);
     return {
       t1: $('t1').value, t2: $('t2').value + $('suffix').value,
       place: '地點：' + $('place').value, date: '日期：' + $('dateText').value,
@@ -276,6 +292,7 @@
     $('paper').style.fontFamily = fontCss(fontName());
     $('fontCustom').style.display = $('font').value === 'custom' ? 'block' : 'none';
     $('count').textContent = '共 ' + d.people + ' 人，表格 ' + d.rows.length + ' 列';
+    $('namesLabel').textContent = '每行一人，依序填：' + d.heads.slice(1, -1).join('、');
     save();
   }
 
@@ -440,14 +457,21 @@
     var list = pickedList();
     if(!list.length){ $('rpInfo').textContent = '請先勾選人員。'; return; }
     var existing = replace ? [] : $('names').value.split(/\r?\n/).filter(function(l){ return l.trim(); });
+    $('order').value = 'tn';
     var have = {};
-    parseNames().forEach(function(p){ have[p.name] = 1; });
+    parseRows().forEach(function(f){ f.forEach(function(v){ if(v) have[v] = 1; }); });
+    // 依表頭名稱決定職稱／姓名／單位放哪一欄
+    var dh = headList().slice(1, -1);
+    function col(re, def){ for(var i=0;i<dh.length;i++){ if(re.test(dh[i])) return i; } return def; }
+    var iT = col(/職稱|職務/, 0), iN = col(/姓名|教師|名字|人員|學員|老師/, iT === 1 ? 0 : 1), iD = col(/處室|單位|部門/, -1);
     var added = 0, skipped = 0;
     list.forEach(function(p){
       if(!replace && have[p.name]){ skipped++; return; }
-      existing.push(p.title + '\t' + p.name); added++;
+      var f = dh.map(function(){ return ''; });
+      if(iD > -1) f[iD] = p.dept;
+      f[iT] = p.title; f[iN] = p.name;
+      existing.push(f.join('\t')); added++;
     });
-    $('order').value = 'tn';
     $('names').value = existing.join('\n');
     picked = {}; rpRender(); render();
     $('rpInfo').textContent = (replace ? '已取代名單，共 ' : '已加入 ') + added + ' 人' + (skipped ? '（' + skipped + ' 人已在名單中，略過）' : '') + '。';
